@@ -1,41 +1,33 @@
 package tests;
 
+import api.CourierApi;
 import io.qameta.allure.junit4.DisplayName;
 import models.Courier;
 import models.CourierCredentials;
 import org.junit.After;
-import org.junit.Before;
 import org.junit.Test;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
+import static org.apache.http.HttpStatus.*;
+import static org.hamcrest.Matchers.equalTo;
+import static utils.ResponseValidator.*;
 
 public class DeleteCourierTest extends BaseTest {
 
     private Courier courier;
     private int courierId;
 
-    @Before
+    @org.junit.Before
     public void setUp() {
         courier = new Courier("deleteTest_" + System.currentTimeMillis(),
                 "password123", "Delete Test Courier");
 
         // Создаем курьера
-        given()
-                .spec(requestSpec)
-                .body(courier)
-                .when()
-                .post("/api/v1/courier")
-                .then()
-                .statusCode(201);
+        var createResponse = CourierApi.createCourier(courier);
+        expectCreated(createResponse);
 
         // Получаем ID
         CourierCredentials creds = new CourierCredentials(courier.getLogin(), courier.getPassword());
-        courierId = given()
-                .spec(requestSpec)
-                .body(creds)
-                .when()
-                .post("/api/v1/courier/login")
+        courierId = CourierApi.loginCourier(creds)
                 .then()
                 .extract().path("id");
     }
@@ -43,13 +35,9 @@ public class DeleteCourierTest extends BaseTest {
     @Test
     @DisplayName("Успешное удаление курьера возвращает ok: true")
     public void canDeleteCourier() {
-        given()
-                .spec(requestSpec)
-                .when()
-                .delete("/api/v1/courier/" + courierId)
-                .then()
-                .statusCode(200)
-                .body("ok", equalTo(true));
+        var response = CourierApi.deleteCourier(courierId);
+        expectOk(response);
+        response.then().body("ok", equalTo(true));
 
         courierId = 0; // Чтобы @After не пытался удалить повторно
     }
@@ -57,45 +45,27 @@ public class DeleteCourierTest extends BaseTest {
     @Test
     @DisplayName("Удаление курьера без ID возвращает ошибку")
     public void cannotDeleteCourierWithoutId() {
-        given()
-                .spec(requestSpec)
-                .when()
-                .delete("/api/v1/courier/")
-                .then()
-                .statusCode(404);
+        var response = CourierApi.deleteCourierWithoutId();
+        expectNotFound(response);
     }
 
     @Test
     @DisplayName("Удаление несуществующего курьера возвращает ошибку")
     public void cannotDeleteNonExistentCourier() {
-        given()
-                .spec(requestSpec)
-                .when()
-                .delete("/api/v1/courier/999999")
-                .then()
-                .statusCode(404)
-                .body("message", equalTo("Курьера с таким id нет."));
+        var response = CourierApi.deleteCourier(999999);
+        expectNotFound(response, "Курьера с таким id нет.");
     }
 
     @Test
     @DisplayName("Неуспешный запрос на удаление возвращает соответствующую ошибку")
     public void unsuccessfulDeleteReturnsError() {
         // Попытка удалить уже удаленного курьера
-        given()
-                .spec(requestSpec)
-                .when()
-                .delete("/api/v1/courier/" + courierId)
-                .then()
-                .statusCode(200);
+        var firstResponse = CourierApi.deleteCourier(courierId);
+        expectOk(firstResponse);
 
         // Пытаемся удалить второй раз
-        given()
-                .spec(requestSpec)
-                .when()
-                .delete("/api/v1/courier/" + courierId)
-                .then()
-                .statusCode(404)
-                .body("message", equalTo("Курьера с таким id нет."));
+        var secondResponse = CourierApi.deleteCourier(courierId);
+        expectNotFound(secondResponse, "Курьера с таким id нет.");
 
         courierId = 0;
     }
@@ -103,10 +73,7 @@ public class DeleteCourierTest extends BaseTest {
     @After
     public void tearDown() {
         if (courierId != 0) {
-            given()
-                    .spec(requestSpec)
-                    .when()
-                    .delete("/api/v1/courier/" + courierId);
+            CourierApi.deleteCourier(courierId).then().statusCode(SC_OK);
         }
     }
 }

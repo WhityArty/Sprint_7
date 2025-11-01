@@ -1,20 +1,23 @@
 package tests;
 
+import api.OrderApi;
 import io.qameta.allure.junit4.DisplayName;
 import models.Order;
 import org.junit.Test;
 
 import java.util.Arrays;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.notNullValue;
+import static utils.ResponseValidator.expectBadRequest;
+import static utils.ResponseValidator.expectNotFound;
+import static utils.ResponseValidator.expectOk;
 
 public class GetOrderByTrackTest extends BaseTest {
 
     @Test
     @DisplayName("Успешный запрос возвращает объект с заказом")
     public void canGetOrderByTrack() {
-        // Создаем заказ
         Order order = new Order(
                 "Сергей",
                 "Сергеев",
@@ -27,21 +30,13 @@ public class GetOrderByTrackTest extends BaseTest {
                 Arrays.asList("GREY")
         );
 
-        int track = given()
-                .spec(requestSpec)
-                .body(order)
-                .when()
-                .post("/api/v1/orders")
+        int track = OrderApi.createOrder(order)
                 .then()
                 .extract().path("track");
 
-        given()
-                .spec(requestSpec)
-                .queryParam("t", track)
-                .when()
-                .get("/api/v1/orders/track")
-                .then()
-                .statusCode(200)
+        var response = OrderApi.getOrderByTrack(track);
+        expectOk(response);
+        response.then()
                 .body("order", notNullValue())
                 .body("order.id", notNullValue())
                 .body("order.track", equalTo(track))
@@ -52,38 +47,21 @@ public class GetOrderByTrackTest extends BaseTest {
     @Test
     @DisplayName("Запрос без номера заказа возвращает ошибку")
     public void cannotGetOrderWithoutTrack() {
-        given()
-                .spec(requestSpec)
-                .when()
-                .get("/api/v1/orders/track")
-                .then()
-                .statusCode(400)
-                .body("message", equalTo("Недостаточно данных для поиска"));
+        var response = OrderApi.getOrderByTrackWithoutParam();
+        expectBadRequest(response, "Недостаточно данных для поиска");
     }
 
     @Test
     @DisplayName("Запрос с несуществующим заказом возвращает ошибку")
     public void cannotGetOrderWithNonExistentTrack() {
-        given()
-                .spec(requestSpec)
-                .queryParam("t", 999999)
-                .when()
-                .get("/api/v1/orders/track")
-                .then()
-                .statusCode(404)
-                .body("message", equalTo("Заказ не найден"));
+        var response = OrderApi.getOrderByTrack(999999);
+        expectNotFound(response, "Заказ не найден");
     }
 
     @Test
     @DisplayName("Запрос с пустым номером заказа возвращает ошибку")
     public void cannotGetOrderWithEmptyTrack() {
-        given()
-                .spec(requestSpec)
-                .queryParam("t", "")
-                .when()
-                .get("/api/v1/orders/track")
-                .then()
-                .statusCode(400)
-                .body("message", equalTo("Недостаточно данных для поиска"));
+        var response = OrderApi.getOrderByTrack("");
+        expectBadRequest(response, "Недостаточно данных для поиска");
     }
 }

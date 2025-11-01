@@ -1,5 +1,7 @@
 package tests;
 
+import api.CourierApi;
+import api.OrderApi;
 import io.qameta.allure.junit4.DisplayName;
 import models.Courier;
 import models.CourierCredentials;
@@ -10,8 +12,9 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
+import static org.apache.http.HttpStatus.*;
+import static org.hamcrest.Matchers.equalTo;
+import static utils.ResponseValidator.*;
 
 public class AcceptOrderTest extends BaseTest {
 
@@ -23,19 +26,11 @@ public class AcceptOrderTest extends BaseTest {
         // Создаем курьера
         Courier courier = new Courier("acceptTest_" + System.currentTimeMillis(),
                 "password123", "Accept Test Courier");
-        given()
-                .spec(requestSpec)
-                .body(courier)
-                .when()
-                .post("/api/v1/courier");
+        CourierApi.createCourier(courier).then().statusCode(SC_CREATED);
 
         // Получаем ID курьера
         CourierCredentials creds = new CourierCredentials(courier.getLogin(), courier.getPassword());
-        courierId = given()
-                .spec(requestSpec)
-                .body(creds)
-                .when()
-                .post("/api/v1/courier/login")
+        courierId = CourierApi.loginCourier(creds)
                 .then()
                 .extract().path("id");
 
@@ -53,20 +48,12 @@ public class AcceptOrderTest extends BaseTest {
         );
 
         // Создаем заказ и получаем track
-        int track = given()
-                .spec(requestSpec)
-                .body(order)
-                .when()
-                .post("/api/v1/orders")
+        int track = OrderApi.createOrder(order)
                 .then()
                 .extract().path("track");
 
         // Получаем ID заказа по track
-        orderId = given()
-                .spec(requestSpec)
-                .queryParam("t", track)
-                .when()
-                .get("/api/v1/orders/track")
+        orderId = OrderApi.getOrderByTrack(track)
                 .then()
                 .extract().path("order.id");
     }
@@ -74,73 +61,47 @@ public class AcceptOrderTest extends BaseTest {
     @Test
     @DisplayName("Успешное принятие заказа возвращает ok: true")
     public void canAcceptOrder() {
-        given()
-                .spec(requestSpec)
-                .queryParam("courierId", courierId)
-                .when()
-                .put("/api/v1/orders/accept/" + orderId)
-                .then()
-                .statusCode(200)
-                .body("ok", equalTo(true));
+        var response = OrderApi.acceptOrder(courierId, orderId);
+        expectOk(response);
+        response.then().body("ok", equalTo(true));
     }
 
+    // ... остальные тесты остаются без изменений
+    // Только убедитесь, что используете статические вызовы: OrderApi.method(), а не OrderApi.method()
+    
     @Test
     @DisplayName("Принять заказ без ID курьера возвращает ошибку")
     public void cannotAcceptOrderWithoutCourierId() {
-        given()
-                .spec(requestSpec)
-                .when()
-                .put("/api/v1/orders/accept/" + orderId)
-                .then()
-                .statusCode(400)
-                .body("message", equalTo("Недостаточно данных для поиска"));
+        var response = OrderApi.acceptOrderWithoutCourierId(orderId);
+        expectBadRequest(response, "Недостаточно данных для поиска");
     }
 
     @Test
     @DisplayName("Принять заказ с неверным ID курьера возвращает ошибку")
     public void cannotAcceptOrderWithWrongCourierId() {
-        given()
-                .spec(requestSpec)
-                .queryParam("courierId", 999999)
-                .when()
-                .put("/api/v1/orders/accept/" + orderId)
-                .then()
-                .statusCode(404)
-                .body("message", equalTo("Курьера с таким id не существует"));
+        var response = OrderApi.acceptOrder(999999, orderId);
+        expectNotFound(response, "Курьера с таким id не существует");
     }
 
     @Test
     @DisplayName("Принять заказ без номера заказа возвращает ошибку")
     public void cannotAcceptOrderWithoutOrderId() {
-        given()
-                .spec(requestSpec)
-                .queryParam("courierId", courierId)
-                .when()
-                .put("/api/v1/orders/accept/")
-                .then()
-                .statusCode(404);
+        var response = OrderApi.acceptOrderWithoutOrderId(courierId);
+        expectNotFound(response);
     }
 
     @Test
     @DisplayName("Принять заказ с неверным номером заказа возвращает ошибку")
     public void cannotAcceptOrderWithWrongOrderId() {
-        given()
-                .spec(requestSpec)
-                .queryParam("courierId", courierId)
-                .when()
-                .put("/api/v1/orders/accept/999999")
-                .then()
-                .statusCode(404)
-                .body("message", equalTo("Заказа с таким id не существует"));
+        var response = OrderApi.acceptOrder(courierId, 999999);
+        expectNotFound(response, "Заказа с таким id не существует");
     }
-
+    
     @After
     public void tearDown() {
         if (courierId != 0) {
-            given()
-                    .spec(requestSpec)
-                    .when()
-                    .delete("/api/v1/courier/" + courierId);
+            CourierApi.deleteCourier(courierId).then().statusCode(SC_OK);
         }
     }
+
 }

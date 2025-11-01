@@ -21,6 +21,8 @@
         <slf4j.version>2.0.7</slf4j.version>
         <aspectj.version>1.9.19</aspectj.version>
         <allure.maven.version>2.10.0</allure.maven.version>
+        <lombok.version>1.18.28</lombok.version>
+        <httpcomponents.version>4.5.14</httpcomponents.version>
     </properties>
 
     <dependencies>
@@ -33,6 +35,16 @@
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
             <version>${junit.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents</groupId>
+            <artifactId>httpclient</artifactId>
+            <version>${httpcomponents.version}</version>
         </dependency>
         <dependency>
             <groupId>io.qameta.allure</groupId>
@@ -56,7 +68,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.0.0-M9</version>
+                <version>3.2.3</version>
                 <configuration>
                     <testFailureIgnore>false</testFailureIgnore>
                     <argLine>

@@ -1,8 +1,8 @@
 package tests;
 
-import io.qameta.allure.Step;
+import api.OrderApi;
+import io.qameta.allure.Allure;
 import io.qameta.allure.junit4.DisplayName;
-import io.restassured.response.Response;
 import models.Order;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -11,8 +11,8 @@ import org.junit.runners.Parameterized;
 import java.util.Arrays;
 import java.util.List;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.notNullValue;
+import static utils.ResponseValidator.expectCreated;
 
 @RunWith(Parameterized.class)
 public class OrderTest extends BaseTest {
@@ -23,7 +23,7 @@ public class OrderTest extends BaseTest {
         this.color = color;
     }
 
-    @Parameterized.Parameters
+    @Parameterized.Parameters(name = "Цвет самоката: {0}")
     public static Object[][] getColorData() {
         return new Object[][] {
                 {Arrays.asList("BLACK")},
@@ -48,18 +48,10 @@ public class OrderTest extends BaseTest {
                 color
         );
 
-        Response response = createOrder(order);
-        response.then()
-                .statusCode(201)
-                .body("track", notNullValue());
-    }
-
-    @Step("Создать заказ")
-    public Response createOrder(Order order) {
-        return given()
-                .spec(requestSpec)
-                .body(order)
-                .when()
-                .post("/api/v1/orders");
+        Allure.step("Создание заказа с цветами: " + color, () -> {
+            var response = OrderApi.createOrder(order);
+            expectCreated(response);
+            response.then().body("track", notNullValue());
+        });
     }
 }
